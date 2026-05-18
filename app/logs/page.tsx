@@ -9,13 +9,21 @@ import type { SensorLog } from "@/types/sensor";
 
 const PAGE_SIZE = 50;
 
+const LOCATIONS = [
+  "Building A - Floor 1", "Building A - Floor 2", "Building A - Floor 3",
+  "Building B - Floor 1", "Building B - Floor 2",
+  "Factory Floor - Zone 1", "Factory Floor - Zone 2", "Factory Floor - Zone 3",
+  "Storage Room", "Server Room",
+];
+
 export default function LogsPage() {
-  const [logs, setLogs]           = useState<SensorLog[]>([]);
-  const [total, setTotal]         = useState(0);
-  const [page, setPage]           = useState(0);
-  const [deviceFilter, setDevice] = useState<string>("");
-  const [deviceIds, setDeviceIds] = useState<string[]>([]);
-  const [loading, setLoading]     = useState(true);
+  const [logs, setLogs]               = useState<SensorLog[]>([]);
+  const [total, setTotal]             = useState(0);
+  const [page, setPage]               = useState(0);
+  const [deviceFilter, setDevice]     = useState<string>("");
+  const [locationFilter, setLocation] = useState<string>("");
+  const [deviceIds, setDeviceIds]     = useState<string[]>([]);
+  const [loading, setLoading]         = useState(true);
 
   useEffect(() => {
     fetchAllDeviceIds().then(setDeviceIds).catch(console.error);
@@ -23,11 +31,11 @@ export default function LogsPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetchLogsPage(deviceFilter || null, page, PAGE_SIZE)
+    fetchLogsPage(deviceFilter || null, locationFilter || null, page, PAGE_SIZE)
       .then(({ data, count }) => { setLogs(data); setTotal(count); })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [deviceFilter, page]);
+  }, [deviceFilter, locationFilter, page]);
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
@@ -43,6 +51,18 @@ export default function LogsPage() {
           <option value="">All devices</option>
           {deviceIds.map((id) => (
             <option key={id} value={id}>{id}</option>
+          ))}
+        </select>
+
+        {/* Location filter */}
+        <select
+          value={locationFilter}
+          onChange={(e) => { setLocation(e.target.value); setPage(0); }}
+          className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 bg-white"
+        >
+          <option value="">All locations</option>
+          {LOCATIONS.map((loc) => (
+            <option key={loc} value={loc}>{loc}</option>
           ))}
         </select>
       </Topbar>
