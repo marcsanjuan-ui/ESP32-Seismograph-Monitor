@@ -30,7 +30,7 @@ export async function fetchAllDeviceIds(): Promise<string[]> {
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
-  const unique = [...new Set((data ?? []).map((r: { device_id: string }) => r.device_id))];
+  const unique = Array.from(new Set((data ?? []).map((r: { device_id: string }) => r.device_id)));
   return unique;
 }
 
