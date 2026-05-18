@@ -36,6 +36,7 @@ export async function fetchAllDeviceIds(): Promise<string[]> {
 
 export async function fetchLogsPage(
   deviceId: string | null,
+  location: string | null,
   page = 0,
   pageSize = 50
 ): Promise<{ data: SensorLog[]; count: number }> {
@@ -46,6 +47,7 @@ export async function fetchLogsPage(
     .range(page * pageSize, page * pageSize + pageSize - 1);
 
   if (deviceId) query = query.eq("device_id", deviceId);
+  if (location) query = query.eq("location", location);
 
   const { data, error, count } = await query;
   if (error) throw new Error(error.message);
