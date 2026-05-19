@@ -7,6 +7,7 @@ export type MotionStatus =
 export interface SensorLog {
   id: number;
   device_id: string;
+  location?: string | null;
   accel_x: number;
   accel_y: number;
   accel_z: number;
