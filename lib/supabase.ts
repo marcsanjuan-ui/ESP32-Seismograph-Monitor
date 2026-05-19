@@ -70,3 +70,29 @@ export async function fetchLatestPerDevice(): Promise<SensorLog[]> {
   );
   return results.filter(Boolean);
 }
+
+export async function fetchLogsForExport({
+  device, location, status, from, to,
+}: {
+  device:   string | null;
+  location: string | null;
+  status:   string | null;
+  from:     string | null;
+  to:       string | null;
+}): Promise<SensorLog[]> {
+  let query = supabase
+    .from("sensor_logs")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(10000); // safety cap
+
+  if (device)   query = query.eq("device_id", device);
+  if (location) query = query.eq("location", location);
+  if (status)   query = query.eq("motion_status", status);
+  if (from)     query = query.gte("created_at", new Date(from).toISOString());
+  if (to)       query = query.lte("created_at", new Date(to).toISOString());
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data ?? [];
+}
