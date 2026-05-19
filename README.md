@@ -112,6 +112,7 @@ Both values are found in your Supabase project → Settings → API.
 
 ```bash
 npm install
+npm install xlsx
 npm run dev
 ```
 
@@ -179,7 +180,7 @@ The ESP32 Motion Monitor is a real-time web dashboard for tracking vibration and
 ## Getting Started
 
 1. Ensure your ESP32 device is powered on and connected to WiFi.
-2. Open the dashboard at [http://localhost:3000](http://localhost:3000) (or your deployed URL).
+2. Open the dashboard at [https://esp-32-seismograph-monitor.vercel.app](https://esp-32-seismograph-monitor.vercel.app).
 3. You will be redirected automatically to `/dashboard`.
 4. Active devices appear within a few seconds as they begin sending data.
 
