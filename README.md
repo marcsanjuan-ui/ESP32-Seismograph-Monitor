@@ -325,6 +325,141 @@ The left sidebar is available on all pages.
 
 ---
 
+## ESP32 Device Setup & Operation
+
+### Hardware Overview
+
+| Component        | Details                              |
+|------------------|--------------------------------------|
+| Microcontroller  | ESP32                                |
+| Sensor           | MPU6050 (GY-521) — accelerometer + gyroscope |
+| Display          | SH1106 OLED 128×64 (I²C at 0x3C)   |
+| Firmware version | v2.6                                 |
+
+### Pin Reference
+
+| Pin    | GPIO | Function                              |
+|--------|------|---------------------------------------|
+| BTN_CALIBRATE | 27 | Recalibrate sensor (hold at boot to reset all settings) |
+| BTN_SEND      | 25 | Toggle data sending on/off            |
+| LED_CALIB     | 14 | Calibration status LED                |
+| LED_WIFI      | 26 | WiFi connection status LED            |
+| I²C SDA       | 21 | MPU6050 + OLED data                   |
+| I²C SCL       | 22 | MPU6050 + OLED clock                  |
+
+### Required Libraries
+
+Install these via Arduino Library Manager before flashing:
+
+- Adafruit MPU6050
+- Adafruit Unified Sensor
+- Adafruit SH110X
+- Adafruit GFX Library
+- ArduinoJson (Benoit Blanchon)
+- NTPClient (Fabrice Weinberg)
+- WiFiClientSecure *(bundled with ESP32 core)*
+- Preferences *(bundled)*
+- WebServer *(bundled)*
+
+### First-Time Setup
+
+1. Flash the firmware to your ESP32 via Arduino IDE.
+2. On first boot, the device starts an access point named **`ESP32-Monitor-Setup`**.
+3. Connect to that network from your phone or laptop (password: `setup1234`).
+4. Open a browser and go to **`http://192.168.4.1`**.
+5. Select your sensor **location** from the dropdown.
+6. Enter your **WiFi SSID and password** and click **Save & Connect WiFi**.
+7. The device connects to your network and begins sending data to Supabase automatically.
+
+> **Note:** The AP (`ESP32-Monitor-Setup`) stays alive even after WiFi connects. You can return to the portal at any time to change the location or WiFi credentials without rebooting.
+
+### Setup Portal (`http://192.168.4.1`)
+
+The built-in web portal is always accessible while the device is powered on.
+
+| Section          | What you can do                                         |
+|------------------|---------------------------------------------------------|
+| Sensor Location  | Change the device's assigned location instantly — no reboot needed |
+| WiFi Network     | Update SSID and password — device reconnects immediately |
+| Status bar       | Shows current WiFi connection state and IP address      |
+
+### Changing Location
+
+1. Connect to `ESP32-Monitor-Setup` (or use the same WiFi network if already connected).
+2. Open `http://192.168.4.1`.
+3. Under **Sensor Location**, pick the new location from the dropdown.
+4. Click **Save location** — the change applies immediately and is saved to flash memory.
+
+### Buttons & LEDs
+
+**Button behaviour:**
+
+| Button        | Short press                        | Hold at boot          |
+|---------------|------------------------------------|-----------------------|
+| BTN_CALIBRATE (GPIO 27) | Recalibrate the sensor (keep device still) | Wipe all saved settings (WiFi + location) |
+| BTN_SEND (GPIO 25)      | Toggle data transmission on/off    | —                     |
+
+**LED behaviour:**
+
+| LED           | State                    | Meaning                          |
+|---------------|--------------------------|----------------------------------|
+| LED_CALIB (14)| Solid ON                 | Sensor calibrated successfully   |
+|               | Fast blink               | Calibration in progress          |
+|               | OFF                      | Not yet calibrated               |
+| LED_WIFI (26) | Solid ON                 | WiFi connected                   |
+|               | Slow blink (500 ms)      | WiFi not connected, retrying     |
+
+### OLED Display
+
+The OLED shows a live status screen refreshed every second:
+
+| Row      | Content                                              |
+|----------|------------------------------------------------------|
+| Header   | Device ID + IP address (or "No WiFi")               |
+| Date     | NTP-synced date (UTC+8, Philippines) or `--/--/----` |
+| Time     | NTP-synced time or `--:--:--`                        |
+| Loc      | Current assigned location (truncated to 15 chars)    |
+| Stat     | Motion status — inverted highlight for non-normal    |
+| Bottom   | TX:ON/OFF + current vibration magnitude in G         |
+
+### Sensor Calibration
+
+Calibration runs automatically on every boot (200 samples, ~2 seconds).
+
+- Keep the device **completely still** during calibration.
+- The calibration LED blinks rapidly during the process and stays solid when done.
+- To recalibrate manually at any time, press **BTN_CALIBRATE** (GPIO 27).
+
+### Vibration Thresholds (Firmware)
+
+The firmware classifies motion based on the magnitude of the acceleration delta vector (in G):
+
+| Threshold     | Value   | Status assigned      |
+|---------------|---------|----------------------|
+| THRESHOLD_MILD    | 0.080 G | `mild_vibration`   |
+| THRESHOLD_STRONG  | 0.175 G | `strong_vibration` |
+| THRESHOLD_SEISMIC | 0.325 G | `possible_seismic` |
+| Below MILD        | —       | `normal`           |
+
+Normal readings are sent every **2 seconds**. Peak events (`mild_vibration` and above) are sent immediately with a **2-second cooldown** to avoid flooding.
+
+### Resetting All Settings
+
+To wipe all saved WiFi credentials and location:
+
+1. Hold **BTN_CALIBRATE (GPIO 27)** while powering on (or pressing reset).
+2. The OLED displays `Clearing settings...` — release the button.
+3. The device reboots into setup mode with no saved credentials.
+
+### NTP Time Sync
+
+- Time zone: **UTC+8 (Philippines Standard Time)**.
+- NTP server: `pool.ntp.org`, updated every 60 seconds.
+- If NTP is not synced (no WiFi), the OLED shows `--:--:--` and `--/--/----`.
+- All timestamps sent to Supabase use the database server time (`created_at DEFAULT NOW()`), not the device clock.
+
+---
+
 ## Troubleshooting
 
 **No devices appear on the dashboard**
@@ -341,5 +476,19 @@ The left sidebar is available on all pages.
 - Confirm the date/time range covers the period you expect.
 
 **Device shows as Offline but is running**
-- The device may have lost WiFi. Check serial output on the ESP32.
+- The device may have lost WiFi. Check serial output on the ESP32 (115200 baud).
 - Supabase may be rate-limiting inserts — check your project usage dashboard.
+- Confirm `sendingEnabled` is ON — press BTN_SEND (GPIO 25) to toggle if needed.
+
+**Cannot reach the setup portal at 192.168.4.1**
+- Make sure you are connected to the `ESP32-Monitor-Setup` WiFi network.
+- Try disabling mobile data on your phone — some devices route through cellular instead of the AP.
+- If the portal never appears, reflash the firmware and try again.
+
+**OLED shows "MPU6050 ERROR!"**
+- Check I²C wiring: SDA → GPIO 21, SCL → GPIO 22.
+- Confirm the MPU6050 module is powered (3.3 V) and the I²C address is 0x68.
+
+**Readings look wrong or vibration is always non-zero**
+- Recalibrate: press BTN_CALIBRATE (GPIO 27) while the device is completely still on a flat surface.
+- If the issue persists, wipe settings (hold BTN_CALIBRATE at boot) and recalibrate after reboot.
